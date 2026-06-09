@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Markdown 写作台</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- 顶栏 -->
+    <header class="header">
+      <div class="header-left">
+        <h1>Markdown 写作台</h1>
+        <span class="doc-name" id="docName">未命名文档</span>
+      </div>
+      <div class="header-right">
+        <div class="dropdown">
+          <button class="btn btn-ghost" id="btnTemplate">模板</button>
+          <div class="dropdown-menu" id="tplMenu"></div>
+        </div>
+        <button class="btn btn-ghost" id="btnImport">导入 Word</button>
+        <input type="file" id="importInput" accept=".docx" hidden>
+        <div class="dropdown">
+          <button class="btn btn-primary" id="btnExport">导出</button>
+          <div class="dropdown-menu" id="exportMenu">
+            <div class="dropdown-item" data-fmt="pdf">导出 PDF</div>
+            <div class="dropdown-item" data-fmt="html">导出 HTML</div>
+            <div class="dropdown-item" data-fmt="md">导出 Markdown</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 工具栏 -->
+    <div class="toolbar">
+      <button class="tb-btn" title="加粗 (Ctrl+B)" data-action="bold"><b>B</b></button>
+      <button class="tb-btn" title="斜体 (Ctrl+I)" data-action="italic"><i>I</i></button>
+      <button class="tb-btn" title="删除线" data-action="strike"><s>S</s></button>
+      <div class="tb-sep"></div>
+      <select class="tb-select" id="headingSelect" title="标题">
+        <option value="">正文</option>
+        <option value="1">标题 1</option>
+        <option value="2">标题 2</option>
+        <option value="3">标题 3</option>
+        <option value="4">标题 4</option>
+      </select>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" title="无序列表" data-action="ul">- 列表</button>
+      <button class="tb-btn" title="有序列表" data-action="ol">1. 列表</button>
+      <button class="tb-btn" title="任务列表" data-action="task">- [ ] 任务</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" title="引用" data-action="quote">" 引用</button>
+      <button class="tb-btn" title="代码块" data-action="code">&lt;/&gt; 代码</button>
+      <button class="tb-btn" title="行内代码" data-action="inlinecode">`code`</button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" title="链接" data-action="link">链接</button>
+      <button class="tb-btn" title="图片" data-action="image">图片</button>
+      <button class="tb-btn" title="表格" data-action="table">表格</button>
+      <button class="tb-btn" title="公式" data-action="math">公式</button>
+      <button class="tb-btn" title="分割线" data-action="hr">--- </button>
+      <div class="tb-sep"></div>
+      <button class="tb-btn" title="切换预览" id="btnTogglePreview">预览</button>
+    </div>
+
+    <!-- 编辑区 + 预览区 -->
+    <div class="editor-area" id="editorArea">
+      <div class="editor-pane" id="editorPane">
+        <textarea id="editor" spellcheck="false" placeholder="在这里开始写作...&#10;&#10;支持 Markdown 语法，也可以用上方工具栏按钮插入格式。"></textarea>
+      </div>
+      <div class="divider" id="divider"></div>
+      <div class="preview-pane" id="previewPane">
+        <div class="preview-content" id="preview"></div>
+      </div>
+    </div>
+
+    <!-- 状态栏 -->
+    <div class="statusbar">
+      <span id="wordCount">0 字</span>
+      <span id="charCount">0 字符</span>
+      <span id="lineCount">0 行</span>
+      <span class="status-right">Markdown 写作台</span>
+    </div>
+  </div>
+
+  <!-- 表格插入弹窗 -->
+  <div class="modal-overlay" id="tableModal">
+    <div class="modal modal-sm">
+      <div class="modal-header">插入表格
+        <button class="btn-close" onclick="tableModal.classList.remove('show')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label>行数</label>
+          <input type="number" id="tableRows" value="3" min="1" max="20">
+        </div>
+        <div class="form-row">
+          <label>列数</label>
+          <input type="number" id="tableCols" value="3" min="1" max="10">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="tableModal.classList.remove('show')">取消</button>
+        <button class="btn btn-primary" id="btnInsertTable">插入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 公式插入弹窗 -->
+  <div class="modal-overlay" id="mathModal">
+    <div class="modal">
+      <div class="modal-header">插入公式
+        <button class="btn-close" onclick="mathModal.classList.remove('show')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="math-presets">
+          <button class="math-btn" data-tpl="\\frac{a}{b}">分数</button>
+          <button class="math-btn" data-tpl="x^{n}">上标</button>
+          <button class="math-btn" data-tpl="x_{n}">下标</button>
+          <button class="math-btn" data-tpl="\\sqrt{x}">根号</button>
+          <button class="math-btn" data-tpl="\\sum_{i=1}^{n}">求和</button>
+          <button class="math-btn" data-tpl="\\int_{a}^{b}">积分</button>
+          <button class="math-btn" data-tpl="\\lim_{x \\to \\infty}">极限</button>
+          <button class="math-btn" data-tpl="\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}">矩阵</button>
+          <button class="math-btn" data-tpl="\\alpha">alpha</button>
+          <button class="math-btn" data-tpl="\\beta">beta</button>
+          <button class="math-btn" data-tpl="\\theta">theta</button>
+          <button class="math-btn" data-tpl="\\infty">无穷</button>
+        </div>
+        <label>LaTeX 公式</label>
+        <textarea id="mathInput" rows="3" placeholder="输入 LaTeX 公式，如 E = mc^2"></textarea>
+        <label>预览</label>
+        <div class="math-preview" id="mathPreview"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="mathModal.classList.remove('show')">取消</button>
+        <button class="btn btn-primary" id="btnInsertMath">插入行内公式</button>
+        <button class="btn btn-primary" id="btnInsertMathBlock">插入块级公式</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    技术交流＋matlabpython888 &nbsp;|&nbsp; GitHub: <a href="https://github.com/zhexatu-bot" target="_blank">zhexatu-bot</a>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
